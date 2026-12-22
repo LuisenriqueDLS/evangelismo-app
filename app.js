@@ -264,7 +264,7 @@ function staffView() {
   if (!T.user) return loginView();
   if (T.err) return `<main class="wrap"><div class="card"><h2>No se pudieron cargar los datos</h2><div class="alert" role="alert">${esc(T.err)}</div><button class="btn" data-act="retryStaff">Reintentar</button><button class="ghost" data-act="logout">Cerrar sesión</button></div></main>`;
   if (!T.loaded) return `<main class="wrap"><p class="muted">Cargando datos… ${T.pending && T.pending.length ? 'Esperando: ' + esc(T.pending.join(', ')) : ''}</p></main>`;
-  if (T.denied) return `<main class="wrap"><div class="card"><h2>Tu usuario todavía no tiene permisos</h2><p class="muted">Tu cuenta (${esc(T.user.email)}) existe, pero no está enlazada a un integrante que sea administrador o líder de un equipo. Pídele al administrador que te enlace.</p><button class="ghost" data-act="logout">Cerrar sesión</button></div></main>`;
+  if (T.denied) return `<main class="wrap"><div class="card"><h2>Tu usuario todavía no tiene permisos</h2><p class="muted">${T.claim === 'unconfirmed' ? 'Tu correo todavía no está confirmado. Abre el mensaje que te enviamos, confirma y vuelve a entrar.' : T.claim === 'not_invited' ? 'Tu cuenta (' + esc(T.user.email) + ') existe, pero el administrador todavía no ha registrado este correo en tu ficha.' : T.me ? 'Tu ficha existe, pero todavía no eres líder de ningún equipo. Pídele al administrador que te asigne como líder en la pestaña Equipos.' : 'Tu cuenta (' + esc(T.user.email) + ') no está enlazada a un integrante.'}</p><button class="ghost" data-act="logout">Cerrar sesión</button></div></main>`;
   const tabs = T.isAdmin ? [['stats', 'Métricas'], ['teams', 'Equipos'], ['evs', 'Evangelismos'], ['conf', 'Confirmadas'], ['souls', 'Almas'], ['members', 'Integrantes'], ['cal', 'Calendario']]
     : [['stats', 'Métricas'], ['evs', 'Evangelismos'], ['conf', 'Confirmadas'], ['souls', 'Almas de mi equipo'], ['cal', 'Calendario']];
   const title = T.isAdmin ? (T.viewTeam ? 'Equipo ' + T.viewTeam : 'Ministerio completo') : 'Equipo ' + T.ledTeam;
@@ -276,11 +276,14 @@ function staffView() {
   <div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${T.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${l}</button>`).join('')}</div>${viewing}${views[T.tab]()}</main>`;
 }
 function loginView() {
-  return `<main class="wrap" style="max-width:420px;padding-top:56px"><div class="card" style="padding:28px"><h1 style="font-size:26px">Acceso de líderes y administrador</h1>
+  const su = S.f.mode === 'signup';
+  return `<main class="wrap" style="max-width:420px;padding-top:56px"><div class="card" style="padding:28px"><h1 style="font-size:26px">${su ? 'Crear mi cuenta' : 'Acceso de líderes y administrador'}</h1>
+  ${su ? '<div class="muted">Usa el mismo correo que le diste al administrador. La contraseña debe tener al menos 6 caracteres.</div>' : ''}
   ${field('Correo electrónico', 'email', 'type="email" autocomplete="username"')}
-  <label class="lab">Contraseña<input class="inp" id="f_password" data-f="password" type="password" autocomplete="current-password" value="${esc(S.f.password || '')}"></label>
-  ${T.loginMsg ? `<div class="alert" role="alert">${esc(T.loginMsg)}</div>` : ''}
-  <button class="btn" data-act="login" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Entrando…' : 'Entrar'}</button></div></main>`;
+  <label class="lab">Contraseña<input class="inp" id="f_password" data-f="password" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" value="${esc(S.f.password || '')}"></label>
+  ${T.loginMsg ? `<div class="${T.loginOk ? 'okmsg' : 'alert'}" role="alert">${esc(T.loginMsg)}</div>` : ''}
+  <button class="btn" data-act="${su ? 'signup' : 'login'}" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Un momento…' : su ? 'Crear mi cuenta' : 'Entrar'}</button>
+  <button class="ghost" data-act="toggleMode">${su ? 'Ya tengo cuenta' : 'Crear mi cuenta'}</button></div></main>`;
 }
 const leaderName = (team) => { const t = T.teams.find((x) => x.id === team); const m = t && memberById(t.leader_id); return m ? m.full_name : 'sin asignar'; };
 
@@ -423,7 +426,8 @@ function modalView() {
     ${field('Mentores', 'm_mentors')}${field('Ministerios en los que sirve', 'm_min')}
     <label class="lab">Equipo<select class="inp" id="f_m_team" data-f="m_team"><option value="">Sin equipo</option>${T.teams.map((t) => opt(t.id, t.id, S.f.m_team)).join('')}</select></label>
     <label class="lab">${ed ? 'Nuevo PIN de seguimiento (déjalo vacío para no cambiarlo)' : 'PIN de seguimiento (4 dígitos) *'}<input class="inp" id="f_m_pin" data-f="m_pin" inputmode="numeric" maxlength="4" value="${esc(S.f.m_pin || '')}" placeholder="Ej. 4827"></label>
-    ${ed ? `<label class="lab">Correo de acceso (solo líderes y administrador)<input class="inp" id="f_m_email" data-f="m_email" type="email" value="${esc(S.f.m_email || '')}" placeholder="Debe existir en Authentication → Users"></label>` : ''}
+    <label class="lab">Correo de acceso (solo para líderes y administrador)<input class="inp" id="f_m_email" data-f="m_email" type="email" value="${esc(S.f.m_email || '')}" placeholder="correo@ejemplo.com"></label>
+    <div class="muted">Con este correo la persona entra a "Líderes y admin" → "Crear mi cuenta" y queda enlazada sola.</div>
     ${ed ? `<div class="muted">Última actualización: ${esc(fmt((m.updated || '').slice(0, 10)))}</div>` : ''}
     ${m.err ? `<div class="alert" role="alert">${esc(m.err)}</div>` : ''}
     <button class="btn" data-act="saveMember" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Guardando…' : 'Guardar'}</button></div></div>`;
@@ -548,12 +552,26 @@ const actions = {
   },
 
   /* ---------- panel ---------- */
+  toggleMode() { S.f.mode = S.f.mode === 'signup' ? '' : 'signup'; T.loginMsg = ''; T.loginOk = false; render(); },
+  async signup() {
+    if (S.busy) return;
+    const email = (S.f.email || '').trim();
+    if (!email) { T.loginMsg = 'Escribe tu correo.'; T.loginOk = false; return render(); }
+    if ((S.f.password || '').length < 6) { T.loginMsg = 'La contraseña debe tener al menos 6 caracteres.'; T.loginOk = false; return render(); }
+    S.busy = true; T.loginMsg = ''; render();
+    const { data, error } = await sb.auth.signUp({ email, password: S.f.password });
+    S.busy = false;
+    if (error) { T.loginMsg = /registered|already/i.test(error.message) ? 'Ese correo ya tiene cuenta. Usa "Ya tengo cuenta".' : errText(error); T.loginOk = false; return render(); }
+    S.f.password = '';
+    if (data.session) { S.f.mode = ''; return loadStaff(); }
+    S.f.mode = ''; T.loginOk = true; T.loginMsg = 'Cuenta creada. Te enviamos un correo para confirmarla; ábrelo, confirma y luego inicia sesión aquí.'; render();
+  },
   async login() {
     if (S.busy) return;
     S.busy = true; T.loginMsg = ''; render();
     const { error } = await sb.auth.signInWithPassword({ email: (S.f.email || '').trim(), password: S.f.password || '' });
-    S.busy = false;
-    if (error) { T.loginMsg = 'Correo o contraseña incorrectos.'; return render(); }
+    S.busy = false; T.loginOk = false;
+    if (error) { T.loginMsg = /confirm/i.test(error.message) ? 'Primero confirma tu correo: te enviamos un mensaje al crear la cuenta.' : 'Correo o contraseña incorrectos.'; return render(); }
     S.f.password = ''; await loadStaff();
   },
   async logout() { await sb.auth.signOut(); Object.assign(T, { user: null, me: null, loaded: false, denied: false, souls: [], members: [] }); render(); },
@@ -599,7 +617,7 @@ const actions = {
   },
   openMember(id) {
     const m = id ? T.members.find((x) => x.id === id) : null;
-    Object.assign(S.f, { m_name: m ? m.full_name : '', m_phone: m ? m.phone || '' : '', m_joined: m ? m.joined_on : todayRD(), m_mentors: m ? m.mentors || '' : '', m_min: m ? m.ministries || '' : '', m_team: m ? m.team_id || '' : '', m_pin: '', m_email: '' });
+    Object.assign(S.f, { m_name: m ? m.full_name : '', m_phone: m ? m.phone || '' : '', m_joined: m ? m.joined_on : todayRD(), m_mentors: m ? m.mentors || '' : '', m_min: m ? m.ministries || '' : '', m_team: m ? m.team_id || '' : '', m_pin: '', m_email: m ? m.invited_email || '' : '' });
     S.modal = { type: 'member', id: id || null, updated: m && m.updated_at, err: '' }; S.modal.updated = m ? m.updated_at : ''; render();
   },
   async saveMember() {
@@ -609,13 +627,13 @@ const actions = {
     if (!mo.id && !/^\d{4}$/.test(f.m_pin || '')) return fail('El PIN debe tener 4 dígitos.');
     if (f.m_pin && !/^\d{4}$/.test(f.m_pin)) return fail('El PIN debe tener 4 dígitos.');
     S.busy = true; mo.err = ''; render();
-    const row = { full_name: f.m_name.trim(), phone: f.m_phone || null, joined_on: f.m_joined || todayRD(), mentors: f.m_mentors || null, ministries: f.m_min || null, team_id: f.m_team || null, updated_at: new Date().toISOString() };
+    const row = { full_name: f.m_name.trim(), phone: f.m_phone || null, joined_on: f.m_joined || todayRD(), mentors: f.m_mentors || null, ministries: f.m_min || null, team_id: f.m_team || null, invited_email: (f.m_email || '').trim().toLowerCase() || null, updated_at: new Date().toISOString() };
     let id = mo.id, r;
     if (id) r = await sb.from('members').update(row).eq('id', id);
     else { r = await sb.from('members').insert(row).select('id').single(); id = r.data && r.data.id; }
     if (r.error) return fail(errText(r.error));
     if (f.m_pin) { const p = await sb.rpc('admin_set_pin', { p_member: id, p_pin: f.m_pin }); if (p.error) return fail('La ficha se guardó, pero el PIN no: ' + errText(p.error)); }
-    if ((f.m_email || '').trim()) { const l = await sb.rpc('admin_link_auth_user', { p_member: id, p_email: f.m_email.trim() }); if (l.error) return fail('La ficha se guardó, pero el correo no se pudo enlazar: ' + errText(l.error)); }
+    if ((f.m_email || '').trim()) await sb.rpc('admin_link_auth_user', { p_member: id, p_email: f.m_email.trim() }); // si ya tiene cuenta, la enlaza; si no, se enlaza al crearla
     S.busy = false; S.modal = null; await loadStaffData(); toast('Ficha guardada.');
   },
   async addOuting() {
@@ -684,7 +702,13 @@ async function loadStaff() {
     T.pending = ['tu perfil'];
     const r = await withTimeout(sb.from('members').select('*').eq('auth_user_id', session.user.id).maybeSingle(), 'tu perfil');
     if (r.error) throw r.error;
-    T.me = r.data; T.isAdmin = !!(r.data && r.data.role === 'admin');
+    let me = r.data; T.claim = '';
+    if (!me) {
+      const c = await withTimeout(sb.rpc('claim_member'), 'enlace de tu cuenta');
+      T.claim = c.data && c.data.status;
+      if (T.claim === 'claimed') { const r2 = await sb.from('members').select('*').eq('auth_user_id', session.user.id).maybeSingle(); me = r2.data; }
+    }
+    T.me = me; T.isAdmin = !!(me && me.role === 'admin');
     await loadStaffData();
     if (!T.isAdmin && T.tab === 'teams') T.tab = 'stats';
   } catch (e) { console.error('loadStaff', e); T.err = errText(e); T.loaded = false; render(); }
